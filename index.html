@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de Rentabilidad Real</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --primary: #0f4c81;
+    --primary-dark: #093256;
+    --green-bg: #dcfce7;
+    --green-text: #166534;
+    --yellow-bg: #fef9c3;
+    --yellow-text: #854d0e;
+    --red-bg: #fee2e2;
+    --red-text: #991b1b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 16px; line-height: 1.45; }
+  .app { max-width: 780px; margin: 0 auto; }
+  header { background: var(--primary); color: #fff; padding: 18px 20px; border-radius: 12px 12px 0 0; }
+  header h1 { font-size: 1.25rem; font-weight: 700; }
+  header p { font-size: 0.88rem; opacity: 0.9; margin-top: 4px; }
+  .tabs { display: flex; background: #e8eef5; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tab { flex: 1; padding: 12px 14px; border: none; background: transparent; font-weight: 600; font-size: 0.9rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .tab.active { background: var(--card); color: var(--primary); border-bottom: 3px solid var(--primary); }
+  .panel { display: none; background: var(--card); padding: 20px; border-radius: 0 0 12px 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  .panel.active { display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; color: var(--text); }
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 16px 0; }
+  .stat { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .stat-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+  .stat-val { font-size: 1.2rem; font-weight: 700; margin-top: 4px; }
+  .badge { display: inline-block; padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 0.85rem; margin-bottom: 12px; }
+  .badge.green { background: var(--green-bg); color: var(--green-text); }
+  .badge.yellow { background: var(--yellow-bg); color: var(--yellow-text); }
+  .badge.red { background: var(--red-bg); color: var(--red-text); }
+  .btn { background: var(--primary); color: #fff; border: none; padding: 11px 16px; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: pointer; margin-right: 8px; margin-top: 6px; }
+  .btn:hover { background: var(--primary-dark); }
+  .btn-secondary { background: #e2e8f0; color: var(--text); }
+  .btn-secondary:hover { background: #cbd5e1; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+  .empty { text-align: center; color: var(--muted); padding: 24px 10px; font-size: 0.9rem; }
+  .hint { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Calculadora de Rentabilidad Real</h1>
+    <p>Margen neto por pedido o proyecto, precio sugerido y comparativa estimado vs. real</p>
+  </header>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('calc', this)">1. Calculadora</button>
+    <button class="tab" onclick="switchTab('config', this)">2. Configuración</button>
+    <button class="tab" onclick="switchTab('saved', this)">3. Historial y Real</button>
+  </div>
+
+  <div id="calc" class="panel active">
+    <div class="grid">
+      <div>
+        <label for="projectName">Nombre del pedido o proyecto</label>
+        <input id="projectName" type="text" placeholder="Ej: Cotización Cliente A">
+      </div>
+      <div>
+        <label for="salePrice">Precio cobrado / cotizado ($)</label>
+        <input id="salePrice" type="number" step="0.01" value="100000" oninput="calculate()">
+      </div>
+      <div>
+        <label for="materialsCost">Insumos / materiales / costos directos ($)</label>
+        <input id="materialsCost" type="number" step="0.01" value="25000" oninput="calculate()">
+      </div>
+      <div>
+        <label for="hoursWorked">Horas trabajadas (propias + equipo)</label>
+        <input id="hoursWorked" type="number" step="0.5" value="8" oninput="calculate()">
+      </div>
+      <div>
+        <label for="shippingCost">Envíos / logística ($)</label>
+        <input id="shippingCost" type="number" step="0.01" value="5000" oninput="calculate()">
+      </div>
+      <div>
+        <label for="feePercent">Comisiones de cobro / plataforma (%)</label>
+        <input id="feePercent" type="number" step="0.1" value="3.5" oninput="calculate()">
+      </div>
+      <div>
+        <label for="contingencyCost">Imprevistos estimados ($)</label>
+        <input id="contingencyCost" type="number" step="0.01" value="5000" oninput="calculate()">
+      </div>
+    </div>
+
+    <div id="statusBadge" class="badge green">Saludable: Buen margen neto</div>
+
+    <div class="summary">
+      <div class="stat">
+        <div class="stat-label">Ganancia neta estimada</div>
+        <div class="stat-val" id="netProfit">$0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Margen neto real (%)</div>
+        <div class="stat-val" id="netMargin">0%</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Costo total (incl. horas e imp.)</div>
+        <div class="stat-val" id="totalCost">$0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Precio sugerido para meta</div>
+        <div class="stat-val" id="suggestedPrice">$0</div>
+      </div>
+    </div>
+
+    <button class="btn" onclick="saveCase()">Guardar caso en historial</button>
+    <button class="btn btn-secondary" onclick="resetForm()">Limpiar campos</button>
+  </div>
+
+  <div id="config" class="panel">
+    <div class="grid">
+      <div>
+        <label for="cfgHourValue">Tu valor hora real ($ / hora)</label>
+        <input id="cfgHourValue" type="number" step="0.01" value="5000" oninput="saveConfig()">
+        <div class="hint">Cuánto vale cada hora tuya o de tu equipo.</div>
+      </div>
+      <div>
+        <label for="cfgTaxPercent">Impuesto sobre venta / facturación (%)</label>
+        <input id="cfgTaxPercent" type="number" step="0.1" value="19" oninput="saveConfig()">
+        <div class="hint">Se descuenta del ingreso cobrado para estimar lo neto.</div>
+      </div>
+      <div>
+        <label for="cfgTargetMargin">Margen neto objetivo (%)</label>
+        <input id="cfgTargetMargin" type="number" step="1" value="25" oninput="saveConfig()">
+        <div class="hint">Usado para calcular el precio sugerido y el semáforo.</div>
+      </div>
+    </div>
+    <p class="hint">Tus ajustes se guardan automáticamente en este navegador.</p>
+  </div>
+
+  <div id="saved" class="panel">
+    <p class="hint">Guarda cotizaciones desde la pestaña Calculadora y registra el costo real al cerrar para comparar estimado vs. real.</p>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Proyecto</th>
+            <th>Precio</th>
+            <th>Neto est.</th>
+            <th>Costo real cierre ($)</th>
+            <th>Dif. real</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const CFG_KEY = 'rentabilidad_cfg_v1';
+const CASES_KEY = 'rentabilidad_cases_v1';
+
+function getConfig() {
+  const saved = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
+  return Object.assign({ hourValue: 5000, taxPercent: 19, targetMargin: 25 }, saved || {});
+}
+
+function saveConfig() {
+  const cfg = {
+    hourValue: parseFloat(document.getElementById('cfgHourValue').value) || 0,
+    taxPercent: parseFloat(document.getElementById('cfgTaxPercent').value) || 0,
+    targetMargin: parseFloat(document.getElementById('cfgTargetMargin').value) || 0
+  };
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  calculate();
+}
+
+function loadConfigToInputs() {
+  const cfg = getConfig();
+  document.getElementById('cfgHourValue').value = cfg.hourValue;
+  document.getElementById('cfgTaxPercent').value = cfg.taxPercent;
+  document.getElementById('cfgTargetMargin').value = cfg.targetMargin;
+}
+
+function fmtMoney(n) {
+  return '$' + Math.round(n).toLocaleString('es-CL');
+}
+
+function computeValues() {
+  const cfg = getConfig();
+  const sale = parseFloat(document.getElementById('salePrice').value) || 0;
+  const mat = parseFloat(document.getElementById('materialsCost').value) || 0;
+  const hours = parseFloat(document.getElementById('hoursWorked').value) || 0;
+  const ship = parseFloat(document.getElementById('shippingCost').value) || 0;
+  const feePct = (parseFloat(document.getElementById('feePercent').value) || 0) / 100;
+  const cont = parseFloat(document.getElementById('contingencyCost').value) || 0;
+
+  const taxRate = cfg.taxPercent / 100;
+  const laborCost = hours * cfg.hourValue;
+  const feeCost = sale * feePct;
+  const taxCost = sale * taxRate;
+  const totalCost = mat + laborCost + ship + feeCost + cont + taxCost;
+  const netProfit = sale - totalCost;
+  const netMargin = sale > 0 ? (netProfit / sale) * 100 : 0;
+
+  const fixedCostsWithoutSalePct = mat + laborCost + ship + cont;
+  const targetRate = Math.min(0.9, Math.max(0, cfg.targetMargin / 100));
+  const denom = 1 - feePct - taxRate - targetRate;
+  const suggestedPrice = denom > 0.05 ? fixedCostsWithoutSalePct / denom : 0;
+
+  return { sale, totalCost, netProfit, netMargin, suggestedPrice, cfg };
+}
+
+function calculate() {
+  const { sale, totalCost, netProfit, netMargin, suggestedPrice, cfg } = computeValues();
+  document.getElementById('netProfit').textContent = fmtMoney(netProfit);
+  document.getElementById('netMargin').textContent = netMargin.toFixed(1) + '%';
+  document.getElementById('totalCost').textContent = fmtMoney(totalCost);
+  document.getElementById('suggestedPrice').textContent = suggestedPrice > 0 ? fmtMoney(suggestedPrice) : 'Ajustar %';
+
+  const badge = document.getElementById('statusBadge');
+  badge.className = 'badge';
+  if (netMargin >= cfg.targetMargin) {
+    badge.classList.add('green');
+    badge.textContent = 'Saludable: Cumple o supera tu margen objetivo (' + cfg.targetMargin + '%)';
+  } else if (netMargin >= 5) {
+    badge.classList.add('yellow');
+    badge.textContent = 'Ajustado: Margen neto bajo tu meta (' + cfg.targetMargin + '%)';
+  } else {
+    badge.classList.add('red');
+    badge.textContent = 'Riesgo: Margen crítico o pérdida neta en este cálculo';
+  }
+}
+
+function getCases() {
+  return JSON.parse(localStorage.getItem(CASES_KEY) || '[]');
+}
+
+function setCases(list) {
+  localStorage.setItem(CASES_KEY, JSON.stringify(list));
+  renderHistory();
+}
+
+function saveCase() {
+  const { sale, netProfit } = computeValues();
+  const name = (document.getElementById('projectName').value || '').trim() || ('Caso #' + (getCases().length + 1));
+  const list = getCases();
+  list.unshift({
+    id: Date.now(),
+    name,
+    sale,
+    netProfit,
+    actualCost: null
+  });
+  setCases(list);
+  alert('Caso guardado en Historial y Real.');
+}
+
+function updateActualCost(id, val) {
+  const num = val === '' ? null : parseFloat(val);
+  const list = getCases().map(item => item.id === id ? Object.assign({}, item, { actualCost: isNaN(num) ? null : num }) : item);
+  setCases(list);
+}
+
+function deleteCase(id) {
+  setCases(getCases().filter(item => item.id !== id));
+}
+
+function resetForm() {
+  document.getElementById('projectName').value = '';
+  document.getElementById('salePrice').value = 0;
+  document.getElementById('materialsCost').value = 0;
+  document.getElementById('hoursWorked').value = 0;
+  document.getElementById('shippingCost').value = 0;
+  document.getElementById('feePercent').value = 0;
+  document.getElementById('contingencyCost').value = 0;
+  calculate();
+}
+
+function renderHistory() {
+  const body = document.getElementById('historyBody');
+  const list = getCases();
+  if (!list.length) {
+    body.innerHTML = '<tr><td colspan="6" class="empty">Aún no hay casos guardados. Calcula un pedido y pulsa "Guardar caso en historial".</td></tr>';
+    return;
+  }
+  body.innerHTML = list.map(item => {
+    const actualNet = item.actualCost !== null ? (item.sale - item.actualCost) : null;
+    const diff = actualNet !== null ? (actualNet - item.netProfit) : null;
+    const diffText = diff === null ? '—' : ((diff >= 0 ? '+' : '') + fmtMoney(diff));
+    return `<tr>
+      <td><strong>${escapeHtml(item.name)}</strong></td>
+      <td>${fmtMoney(item.sale)}</td>
+      <td>${fmtMoney(item.netProfit)}</td>
+      <td><input type="number" step="0.01" style="width:120px;padding:6px;" value="${item.actualCost !== null ? item.actualCost : ''}" placeholder="Costo real" onchange="updateActualCost(${item.id}, this.value)"></td>
+      <td>${diffText}</td>
+      <td><button class="btn btn-secondary" style="padding:5px 10px;margin:0;" onclick="deleteCase(${item.id})">Borrar</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+function switchTab(tabId, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  btn.classList.add('active');
+  if (tabId === 'saved') renderHistory();
+}
+
+loadConfigToInputs();
+calculate();
+renderHistory();
+</script>
+</body>
+</html>
